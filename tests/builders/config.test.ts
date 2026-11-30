@@ -38,7 +38,7 @@ describe("assembleConfig", () => {
             result["proxy-groups"]?.filter((item) => !item.hidden).map((item) => item.name),
             ["直连", "自定义直连", "国外", "AI"]
         );
-        assert.deepEqual(group(result, PROXY_GROUPS.DIRECT)?.proxies, ["DIRECT"]);
+        assert.deepEqual(group(result, PROXY_GROUPS.DIRECT)?.proxies, ["DIRECT", "国外"]);
         assert.deepEqual(group(result, PROXY_GROUPS.CUSTOM_DIRECT)?.proxies, ["直连", "国外"]);
         assert.ok(result["proxy-groups"]?.every((item) => item.type === "select"));
     });

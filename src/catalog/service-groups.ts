@@ -14,7 +14,7 @@ export const serviceGroups: ServiceGroupDef[] = [
     {
         name: PROXY_GROUPS.DIRECT,
         icon: ICONS.direct,
-        proxies: () => ["DIRECT"],
+        proxies: () => ["DIRECT", PROXY_GROUPS.FOREIGN],
     },
     {
         name: PROXY_GROUPS.CUSTOM_DIRECT,
