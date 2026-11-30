@@ -100,7 +100,7 @@ https://raw.githubusercontent.com/zdl9511/override-rules/refs/heads/preview/conv
 
 | 策略 | 匹配流量 | 默认出口 |
 | --- | --- | --- |
-| 直连 | 内网、国内域名和中国 IP | `DIRECT` |
+| 直连 | 内网、国内域名和中国 IP | `DIRECT`，也可手动切到国外 |
 | 自定义直连 | 自定义域名、IP/CIDR、进程 | 直连，也可手动切到国外 |
 | 国外 | 未命中其他规则的流量 | 订阅首个节点，可手动选择 |
 | AI | GeoSite 的 `category-ai-!cn` | 订阅首个节点，可独立手动选择 |
