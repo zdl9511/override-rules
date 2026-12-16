@@ -52,7 +52,7 @@ flowchart TD
 | `src/utils/primitives.ts` | 布尔、数值等通用解析工具 |
 | `scripts/build.mjs` | esbuild 打包动态覆写脚本 |
 | `scripts/yaml_generator/generator.ts` | 穷举 256 份静态 YAML 与 `clashmi-ios.yaml`；支持 `LIMIT_COMBOS` |
-| `scripts/yaml_generator/clashmi-ios.ts` | 生成 ClashMi（iOS）专用 YAML 配置（适配内存、DNS、国内 QUIC 与字节 TNC 放行） |
+| `scripts/yaml_generator/clashmi-ios.ts` | 生成 ClashMi（iOS）专用 YAML 配置（适配内存、DNS、IPv6/QUIC 回退与字节 TNC 放行） |
 | `tests/` | 参数、候选、代理组、规则、DNS/TUN 和组装测试 |
 
 ## 节点与代理组
@@ -126,7 +126,7 @@ JS 动态覆写运行时读取真实订阅，支持 URL hash 参数；默认按�
 config_adblock-{0|1|2|3}_ipv6-{0|1}_full-{0|1}_keepalive-{0|1}_fakeip-{0|1}_quic-{0|1}_tun-{0|1}.yaml
 ```
 
-静态配置依靠 `include-all` 填入实际节点，无法根据真实订阅判定链式代理或 Tailscale，也无法排除生成后新增的 Tailscale 名称；此类场景适合使用 JS。生成前清理已失效的 `config_*.yaml` 命名，删除失败会直接报错。旧的 `config_gt-*` 地址需更新。另外会基于默认参数生成 iOS ClashMi 专用的 `yamls/clashmi-ios.yaml`，保留相同分流策略、规则与域名/IP 自定义直连清单，同时移除 `tun` 与 `PROCESS-NAME` 规则、设置 `find-process-mode: off` 与 `geodata-loader: memconservative`，并在 `ADBlock` 前放行字节 TNC 域名、将 QUIC 拦截移至国内直连之后以及为 `geosite:cn`/抖音域名补充 `fake-ip-filter` 与 `nameserver-policy`。
+静态配置依靠 `include-all` 填入实际节点，无法根据真实订阅判定链式代理或 Tailscale，也无法排除生成后新增的 Tailscale 名称；此类场景适合使用 JS。生成前清理已失效的 `config_*.yaml` 命名，删除失败会直接报错。旧的 `config_gt-*` 地址需更新。另外会基于默认参数生成 iOS ClashMi 专用的 `yamls/clashmi-ios.yaml`，保留相同分流策略、规则与域名/IP 自定义直连清单，同时移除 `tun` 与 `PROCESS-NAME` 规则、显式关闭 `ipv6`、设置 `find-process-mode: off` 与 `geodata-loader: memconservative`，保留顶部 QUIC 拦截并在 `GEOIP,private` 后加 `IP-CIDR6,::/0,REJECT,no-resolve` 强制回退 IPv4 TCP，在 `ADBlock` 前放行字节 TNC 域名，以及为 `geosite:cn`/抖音域名补充 `fake-ip-filter` 与 `nameserver-policy`。
 
 两种输出共享 `catalog/` 与 `builders/`。`npm run artifacts` 先构建再生成；产物仅用于本地验证，不提交 `convert.js`、`convert.min.js` 或 `yamls/`。源码推送到 `main` 后由 Preview 工作流更新 `preview`；正式版本按维护者授权流程发布至 `dist`。
 
