@@ -42,6 +42,17 @@
 
 需要注意，Clash Party 在默认设置下还会接管 DNS 和 SNI（域名嗅探），需要手动在设置中关闭「控制 DNS 设置」和「控制域名嗅探」两个选项。
 
+**ClashMi（iOS）**
+
+> [!TIP]
+> ClashMi（iOS）会将远程覆写链接按 YAML 解析，不支持直接导入 `convert.min.js`，请使用 iOS 专用的静态 YAML 地址；桌面端 Clash Party 仍继续使用上面的 `convert.min.js`。
+
+1.  iOS 专用覆写地址：`https://raw.githubusercontent.com/zdl9511/override-rules/refs/heads/preview/yamls/clashmi-ios.yaml`
+2.  打开 ClashMi → 导入上述覆写链接并在目标订阅中启用该覆写。
+3.  保存后断开当前连接再重新连接 VPN 使覆写生效。
+
+`clashmi-ios.yaml` 与桌面端默认分流规则（四个策略、广告过滤、DNS、`CustomDirect` 自定义域名与 IP 清单）保持一致，仅做了 iOS 适配：移除桌面端 `tun` 配置与 Windows `PROCESS-NAME` 规则，并设置 `find-process-mode: off` 与 `geodata-loader: memconservative` 以降低 iOS 内存占用。
+
 **Clash Verge 系（Clash Verge Rev、Clash Nyanpasu 等）**
 
 直接复制需要的 YAML 格式覆写粘贴到覆写规则部分（无法自动更新）。
@@ -168,6 +179,8 @@ https://raw.githubusercontent.com/zdl9511/override-rules/refs/heads/preview/yaml
 ```
 
 旧的 `config_gt-*` 文件已移除，使用静态 YAML 时需更新地址；JS 覆写地址不变。正式发布产物可从维护者仓库的 `dist` 分支或版本 Tag 获取，需与该版本的文件命名规则对应。
+
+此外，生成器还会同步输出 iOS ClashMi 专用的 `yamls/clashmi-ios.yaml`（移除 `tun` 与 `PROCESS-NAME` 规则，关闭进程识别并启用 `memconservative` 加载器，其余分流策略与规则同桌面端默认配置一致）。
 
 静态 YAML 固定使用 `include-all`，由内核填入实际节点。生成器的 `fake_proxies.json` 无法反映真实订阅的链式代理与 Tailscale 状态；此类订阅适合使用 JS 动态覆写。
 
