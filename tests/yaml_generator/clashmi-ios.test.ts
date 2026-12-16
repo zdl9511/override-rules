@@ -40,14 +40,12 @@ describe("buildClashMiIosConfig", () => {
         assert.equal(ios["geodata-loader"], "memconservative");
     });
 
-    it("保留与桌面端一致的策略组、规则、嗅探、DNS、Geo 数据源及非内联规则集", () => {
+    it("保留与桌面端一致的策略组、嗅探、Geo 数据源及非内联规则集", () => {
         const desktop = buildDesktopDefaultConfig();
         const ios = buildClashMiIosConfig(desktop);
 
         assert.deepEqual(ios["proxy-groups"], desktop["proxy-groups"]);
-        assert.deepEqual(ios.rules, desktop.rules);
         assert.deepEqual(ios.sniffer, desktop.sniffer);
-        assert.deepEqual(ios.dns, desktop.dns);
         assert.equal(ios["geodata-mode"], desktop["geodata-mode"]);
         assert.deepEqual(ios["geox-url"], desktop["geox-url"]);
         assert.deepEqual(ios["rule-providers"]?.ADBlock, desktop["rule-providers"]?.ADBlock);
@@ -57,8 +55,68 @@ describe("buildClashMiIosConfig", () => {
         );
     });
 
+    it("在 ADBlock 前放行字节 TNC 域名，并将 QUIC 拦截移至国内直连之后与国外兜底之前", () => {
+        const desktop = buildDesktopDefaultConfig();
+        const ios = buildClashMiIosConfig(desktop);
+        const rules = ios.rules ?? [];
+
+        const adblockIdx = rules.indexOf("RULE-SET,ADBlock,REJECT");
+        const cnSiteIdx = rules.indexOf("GEOSITE,cn,直连");
+        const cnIpIdx = rules.indexOf("GEOIP,cn,直连");
+        const quicIdx = rules.indexOf("AND,((DST-PORT,443),(NETWORK,UDP)),REJECT");
+        const matchIdx = rules.indexOf("MATCH,国外");
+
+        assert.ok(adblockIdx > 0);
+        assert.ok(cnSiteIdx > adblockIdx);
+        assert.ok(cnIpIdx > cnSiteIdx);
+        assert.ok(quicIdx > cnIpIdx);
+        assert.equal(matchIdx, quicIdx + 1);
+
+        for (const domain of [
+            "tnc0-bjlgy.zijieapi.com",
+            "tnc3-bjlgy.snssdk.com",
+            "tnc3-alisc1.bytedance.com",
+            "open.snssdk.com",
+        ]) {
+            const idx = rules.indexOf(`DOMAIN,${domain},直连`);
+            assert.ok(idx >= 0 && idx < adblockIdx, `缺少或顺序错误: ${domain}`);
+        }
+    });
+
+    it("调整 iOS DNS：移除 system、关闭 prefer-h3、过滤国内与抖音 Fake-IP 并固定国内解析", () => {
+        const desktop = buildDesktopDefaultConfig();
+        const ios = buildClashMiIosConfig(desktop);
+        const dns = ios.dns;
+
+        assert.ok(dns);
+        assert.equal(dns["prefer-h3"], false);
+        assert.ok(!dns.nameserver.includes("system"));
+        assert.deepEqual(dns.nameserver, ["223.5.5.5", "119.29.29.29", "180.184.1.1"]);
+        assert.deepEqual(dns["nameserver-policy"]?.["geosite:cn"], [
+            "223.5.5.5",
+            "119.29.29.29",
+            "180.184.1.1",
+        ]);
+
+        const fakeIpFilter = dns["fake-ip-filter"] ?? [];
+        for (const item of [
+            "geosite:private",
+            "geosite:cn",
+            "+.douyin.com",
+            "+.amemv.com",
+            "+.snssdk.com",
+            "+.zijieapi.com",
+        ]) {
+            assert.ok(fakeIpFilter.includes(item), `fake-ip-filter 缺少 ${item}`);
+        }
+    });
+
     it("从 CustomDirect 中剔除 PROCESS-NAME 规则并保留域名与 IP 规则，且不修改原对象", () => {
         const desktop = buildDesktopDefaultConfig();
+        const desktopRulesBefore = [...(desktop.rules ?? [])];
+        const desktopNameserverBefore = [...(desktop.dns?.nameserver ?? [])];
+        const desktopFakeIpFilterBefore = [...(desktop.dns?.["fake-ip-filter"] ?? [])];
+
         const ios = buildClashMiIosConfig(desktop);
 
         const expectedPayload = CUSTOM_DIRECT_RULES.filter(
@@ -76,6 +134,9 @@ describe("buildClashMiIosConfig", () => {
         assert.ok(Array.isArray(desktop.proxies));
         assert.ok(desktop.tun);
         assert.equal(desktop["find-process-mode"], "strict");
+        assert.deepEqual(desktop.rules, desktopRulesBefore);
+        assert.deepEqual(desktop.dns?.nameserver, desktopNameserverBefore);
+        assert.deepEqual(desktop.dns?.["fake-ip-filter"], desktopFakeIpFilterBefore);
         const desktopCustomDirect = desktop["rule-providers"]?.CustomDirect;
         assert.equal(desktopCustomDirect?.type, "inline");
         if (desktopCustomDirect?.type === "inline") {
@@ -92,5 +153,6 @@ describe("buildClashMiIosConfig", () => {
         assert.equal(parsed["geodata-loader"], "memconservative");
         assert.deepEqual(parsed.rules, ios.rules);
         assert.deepEqual(parsed["proxy-groups"], ios["proxy-groups"]);
+        assert.deepEqual(parsed.dns, ios.dns);
     });
 });
