@@ -24,7 +24,9 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 
+import { ARG_DEFAULTS } from "../../src/args/schema";
 import type { ClashConfig } from "../../src/types/clash";
+import { buildClashMiIosConfig, CLASHMI_IOS_FILENAME } from "./clashmi-ios";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -123,6 +125,20 @@ function getShortName(flag: FlagName): string {
     return FLAG_SHORT_NAMES[flag];
 }
 
+function getClashMiIosArgs(): ComboArgs {
+    return {
+        flags: {
+            ipv6: ARG_DEFAULTS.ipv6Enabled,
+            full: ARG_DEFAULTS.fullConfig,
+            keepalive: ARG_DEFAULTS.keepAliveEnabled,
+            fakeip: ARG_DEFAULTS.fakeIPEnabled,
+            quic: ARG_DEFAULTS.quicEnabled,
+            tun: false,
+        },
+        adblock: ARG_DEFAULTS.adblockSource,
+    };
+}
+
 function fileNameFromArgs(args: ComboArgs): string {
     const flagParts = FLAGS.map((flag) => `${getShortName(flag)}-${Number(args.flags[flag])}`);
     return `config_adblock-${args.adblock}_${flagParts.join("_")}.yaml`;
@@ -188,6 +204,12 @@ export function main(): void {
         console.log(`[生成] ${path.relative(process.cwd(), filePath)}`);
         count += 1;
     }
+
+    const iosConfig = buildClashMiIosConfig(runConvert(baseConfig, getClashMiIosArgs()));
+    const iosFilePath = path.join(OUTPUT_DIR, CLASHMI_IOS_FILENAME);
+    writeFileSync(iosFilePath, `${toYAML(iosConfig)}\n`, "utf-8");
+    console.log(`[生成] ${path.relative(process.cwd(), iosFilePath)}`);
+    count += 1;
 
     console.log(`完成：输出 ${count} 个 YAML 文件到 ${path.relative(process.cwd(), OUTPUT_DIR)}`);
 }
