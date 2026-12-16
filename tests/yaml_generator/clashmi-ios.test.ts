@@ -30,12 +30,13 @@ describe("buildClashMiIosConfig", () => {
         assert.equal(CLASHMI_IOS_FILENAME, "clashmi-ios.yaml");
     });
 
-    it("移除 proxies 与 tun，关闭进程识别并启用低内存 geodata 加载器", () => {
+    it("移除 proxies 与 tun，显式关闭 ipv6、进程识别并启用低内存 geodata 加载器", () => {
         const desktop = buildDesktopDefaultConfig();
         const ios = buildClashMiIosConfig(desktop);
 
         assert.equal("proxies" in ios, false);
         assert.equal("tun" in ios, false);
+        assert.equal(ios.ipv6, false);
         assert.equal(ios["find-process-mode"], "off");
         assert.equal(ios["geodata-loader"], "memconservative");
     });
@@ -55,31 +56,34 @@ describe("buildClashMiIosConfig", () => {
         );
     });
 
-    it("在 ADBlock 前放行字节 TNC 域名，并将 QUIC 拦截移至国内直连之后与国外兜底之前", () => {
+    it("保留顶部 QUIC 拦截、在内网后拦截 IPv6 字面量并在 ADBlock 前放行字节 TNC 域名", () => {
         const desktop = buildDesktopDefaultConfig();
         const ios = buildClashMiIosConfig(desktop);
         const rules = ios.rules ?? [];
 
+        const customDirectIdx = rules.indexOf("RULE-SET,CustomDirect,自定义直连,no-resolve");
+        const quicIdx = rules.indexOf("AND,((DST-PORT,443),(NETWORK,UDP)),REJECT");
+        const privateIdx = rules.indexOf("GEOIP,private,直连,no-resolve");
+        const ipv6RejectIdx = rules.indexOf("IP-CIDR6,::/0,REJECT,no-resolve");
         const adblockIdx = rules.indexOf("RULE-SET,ADBlock,REJECT");
         const cnSiteIdx = rules.indexOf("GEOSITE,cn,直连");
-        const cnIpIdx = rules.indexOf("GEOIP,cn,直连");
-        const quicIdx = rules.indexOf("AND,((DST-PORT,443),(NETWORK,UDP)),REJECT");
-        const matchIdx = rules.indexOf("MATCH,国外");
 
-        assert.ok(adblockIdx > 0);
+        assert.ok(customDirectIdx >= 0);
+        assert.equal(quicIdx, customDirectIdx + 1);
+        assert.equal(privateIdx, quicIdx + 1);
+        assert.equal(ipv6RejectIdx, privateIdx + 1);
+        assert.ok(adblockIdx > ipv6RejectIdx);
         assert.ok(cnSiteIdx > adblockIdx);
-        assert.ok(cnIpIdx > cnSiteIdx);
-        assert.ok(quicIdx > cnIpIdx);
-        assert.equal(matchIdx, quicIdx + 1);
 
         for (const domain of [
             "tnc0-bjlgy.zijieapi.com",
             "tnc3-bjlgy.snssdk.com",
             "tnc3-alisc1.bytedance.com",
+            "tnc3-bjlgy.toutiaoapi.com",
             "open.snssdk.com",
         ]) {
             const idx = rules.indexOf(`DOMAIN,${domain},直连`);
-            assert.ok(idx >= 0 && idx < adblockIdx, `缺少或顺序错误: ${domain}`);
+            assert.ok(idx > ipv6RejectIdx && idx < adblockIdx, `缺少或顺序错误: ${domain}`);
         }
     });
 
@@ -134,6 +138,7 @@ describe("buildClashMiIosConfig", () => {
         assert.ok(Array.isArray(desktop.proxies));
         assert.ok(desktop.tun);
         assert.equal(desktop["find-process-mode"], "strict");
+        assert.equal("ipv6" in desktop, false);
         assert.deepEqual(desktop.rules, desktopRulesBefore);
         assert.deepEqual(desktop.dns?.nameserver, desktopNameserverBefore);
         assert.deepEqual(desktop.dns?.["fake-ip-filter"], desktopFakeIpFilterBefore);
@@ -149,6 +154,7 @@ describe("buildClashMiIosConfig", () => {
         const yamlText = YAML.stringify(ios, { indent: 2, simpleKeys: false });
         const parsed = YAML.parse(yamlText) as ClashConfig;
 
+        assert.equal(parsed.ipv6, false);
         assert.equal(parsed["find-process-mode"], "off");
         assert.equal(parsed["geodata-loader"], "memconservative");
         assert.deepEqual(parsed.rules, ios.rules);
