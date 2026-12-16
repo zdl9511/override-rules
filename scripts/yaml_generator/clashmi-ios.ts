@@ -2,18 +2,15 @@
  * ClashMi（iOS）专用静态 YAML 覆写配置转换。
  *
  * 与桌面端默认规则保持一致，仅做 iOS 运行环境适配：
- * 移除 `proxies` 与 `tun`、显式关闭 `ipv6`、关闭进程识别、启用低内存 geodata 加载器、
- * 剔除桌面端 `PROCESS-NAME` 自定义直连规则；保留顶部 QUIC（UDP 443）拦截以强制回退 TCP，
- * 在内网规则后拦截公网 IPv6 字面量防止 HTTPDNS IPv6 在 iOS TUN 下卡死，
- * 并在广告规则前放行字节 TNC 域名及优化 iOS Fake-IP 与国内 DNS。
+ * 移除 `proxies` 与 `tun`、开启 `ipv6` 与 `tcp-concurrent` 并发竞速以同时兼容纯 IPv4 Wi-Fi 与双栈蜂窝网络、
+ * 关闭进程识别、启用低内存 geodata 加载器、剔除桌面端 `PROCESS-NAME` 自定义直连规则；
+ * 保留顶部 QUIC（UDP 443）拦截以强制回退 TCP，在广告规则前放行字节 TNC 域名，并优化 iOS Fake-IP 与国内 DNS。
  */
 
 import { PROXY_GROUPS } from "../../src/catalog/group-names";
 import type { ClashConfig, DnsConfig } from "../../src/types/clash";
 
 export const CLASHMI_IOS_FILENAME = "clashmi-ios.yaml";
-
-const IPV6_REJECT_RULE = "IP-CIDR6,::/0,REJECT,no-resolve";
 
 const IOS_DIRECT_ALLOWLIST_DOMAINS: readonly string[] = [
     "tnc0-bjlgy.zijieapi.com",
@@ -48,19 +45,11 @@ const IOS_EXTRA_FAKE_IP_FILTER: readonly string[] = [
 ];
 
 /**
- * 保留顶部 QUIC（UDP 443）拦截，在内网直连后拦截 IPv6 字面量，
+ * 保留顶部 QUIC（UDP 443）拦截（强制从 Tun | quic 回退到 Tun | tcp），
  * 并在 ADBlock 前放行被误杀的字节跳动 TNC 调度域名。
  */
 function buildIosRules(rules: readonly string[]): string[] {
     const nextRules = [...rules];
-
-    const privateRule = `GEOIP,private,${PROXY_GROUPS.DIRECT},no-resolve`;
-    const privateIndex = nextRules.indexOf(privateRule);
-    if (privateIndex !== -1) {
-        nextRules.splice(privateIndex + 1, 0, IPV6_REJECT_RULE);
-    } else {
-        nextRules.unshift(IPV6_REJECT_RULE);
-    }
 
     const adblockIndex = nextRules.indexOf("RULE-SET,ADBlock,REJECT");
     if (adblockIndex !== -1) {
@@ -73,7 +62,7 @@ function buildIosRules(rules: readonly string[]): string[] {
     return nextRules;
 }
 
-/** 适配 iOS VPN DNS：去除 `system` 避免回环，过滤国内与抖音域名 Fake-IP 并固定国内解析。 */
+/** 适配 iOS VPN DNS：开启 IPv6 解析、去除 `system` 避免回环、过滤国内与抖音 Fake-IP 并固定国内解析。 */
 function buildIosDns(dns: DnsConfig): DnsConfig {
     const filteredNameservers = dns.nameserver.filter((server) => server !== "system");
     const domesticNameservers =
@@ -81,6 +70,7 @@ function buildIosDns(dns: DnsConfig): DnsConfig {
 
     return {
         ...dns,
+        ipv6: true,
         "prefer-h3": false,
         nameserver: domesticNameservers,
         "nameserver-policy": {
@@ -105,7 +95,8 @@ export function buildClashMiIosConfig(config: ClashConfig): ClashConfig {
     delete iosConfig.proxies;
     delete iosConfig.tun;
 
-    iosConfig.ipv6 = false;
+    iosConfig.ipv6 = true;
+    iosConfig["tcp-concurrent"] = true;
     iosConfig["find-process-mode"] = "off";
     iosConfig["geodata-loader"] = "memconservative";
 
