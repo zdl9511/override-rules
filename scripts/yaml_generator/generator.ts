@@ -27,6 +27,7 @@ import YAML from "yaml";
 import { ARG_DEFAULTS } from "../../src/args/schema";
 import type { ClashConfig } from "../../src/types/clash";
 import { buildClashMiIosConfig, CLASHMI_IOS_FILENAME } from "./clashmi-ios";
+import { buildVProxyConfig, VPROXY_FILENAME, type VProxyConfig } from "./vproxy";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -79,7 +80,7 @@ function loadFakeConfig(): ClashConfig {
     return json;
 }
 
-function toYAML(obj: ClashConfig): string {
+function toYAML(obj: ClashConfig | VProxyConfig): string {
     return YAML.stringify(obj, { indent: 2, simpleKeys: false });
 }
 
@@ -125,7 +126,7 @@ function getShortName(flag: FlagName): string {
     return FLAG_SHORT_NAMES[flag];
 }
 
-function getClashMiIosArgs(): ComboArgs {
+function getDefaultClientArgs(): ComboArgs {
     return {
         flags: {
             ipv6: ARG_DEFAULTS.ipv6Enabled,
@@ -205,10 +206,18 @@ export function main(): void {
         count += 1;
     }
 
-    const iosConfig = buildClashMiIosConfig(runConvert(baseConfig, getClashMiIosArgs()));
+    const defaultClientConfig = runConvert(baseConfig, getDefaultClientArgs());
+
+    const iosConfig = buildClashMiIosConfig(defaultClientConfig);
     const iosFilePath = path.join(OUTPUT_DIR, CLASHMI_IOS_FILENAME);
     writeFileSync(iosFilePath, `${toYAML(iosConfig)}\n`, "utf-8");
     console.log(`[生成] ${path.relative(process.cwd(), iosFilePath)}`);
+    count += 1;
+
+    const vproxyConfig = buildVProxyConfig(defaultClientConfig);
+    const vproxyFilePath = path.join(OUTPUT_DIR, VPROXY_FILENAME);
+    writeFileSync(vproxyFilePath, `${toYAML(vproxyConfig)}\n`, "utf-8");
+    console.log(`[生成] ${path.relative(process.cwd(), vproxyFilePath)}`);
     count += 1;
 
     console.log(`完成：输出 ${count} 个 YAML 文件到 ${path.relative(process.cwd(), OUTPUT_DIR)}`);
