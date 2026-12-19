@@ -53,6 +53,16 @@
 
 `clashmi-ios.yaml` 与桌面端默认分流规则（四个策略、广告过滤、DNS、`CustomDirect` 自定义域名与 IP 清单）保持一致，仅做了 iOS 适配：移除桌面端 `tun` 与 Windows `PROCESS-NAME` 规则、开启 `ipv6: true`、`dns.ipv6: true` 与 `tcp-concurrent: true`（同时兼容纯 IPv4 Wi-Fi 与双栈 IPv6 蜂窝网络，IPv4 Wi-Fi 下无需等待 IPv6 超时）、设置 `find-process-mode: off` 与 `geodata-loader: memconservative`；保留顶部全局 UDP 443（QUIC）拦截强制 iOS TUN 从 `Tun | quic` 回退到稳定 `Tun | tcp`，同时在 `ADBlock` 前放行易误杀的字节 TNC 域名、将 `geosite:cn` 与抖音域名加入 `fake-ip-filter` 并为国内域名固定直连 DNS（`nameserver-policy`）。
 
+**VProxy**
+
+> [!TIP]
+> VProxy 的 YAML 声明式覆写遵循 Clash Party 规范（适用于 Mihomo / VP-Core / Meow 内核），且检测到 `proxy-groups:` 后会自动注入多节点候选池。请使用 VProxy 专用 YAML，不要直接粘贴通用的 `yamls/config_*.yaml`。
+
+1.  VProxy 专用覆写地址：`https://raw.githubusercontent.com/zdl9511/override-rules/refs/heads/preview/yamls/vproxy.yaml`
+2.  打开 VProxy →「代理 → 策略组 → 配置 → YAML 声明式覆写」→ 粘贴上述 YAML 内容 → 保存并重载。
+
+`vproxy.yaml` 与桌面端默认分流规则（四个策略、广告过滤、`CustomDirect` 含桌面端 `PROCESS-NAME` 清单）保持一致，并针对 VProxy 运行机制做了适配：移除 `GLOBAL` 以避免其在策略组栏中直接显示；去掉「国外」「AI」组的 `include-all` 以便 VProxy 为 Mihomo 与 VP-Core 自动填入候选节点；省略 `proxies`、`tun`、`ipv6`、`find-process-mode`、`sniffer`、`geodata-mode` 与 `geox-url`，保留 VProxy 的 GUI 开关、进程流量统计/连接审计、Fake-IP 恢复与 Geo 管理；仅通过 `dns.+fake-ip-filter` 前置追加去重后的 `FAKE_IP_FILTER`，不覆盖 VProxy 核心 DNS 设置。
+
 **Clash Verge 系（Clash Verge Rev、Clash Nyanpasu 等）**
 
 直接复制需要的 YAML 格式覆写粘贴到覆写规则部分（无法自动更新）。
